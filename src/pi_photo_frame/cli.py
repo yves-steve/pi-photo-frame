@@ -10,6 +10,7 @@ from .config import load_config
 from .display import SlideshowApp
 from .google_photos import GooglePhotosPickerClient
 from .sources import scan_sources
+from .updater import check_latest_release
 from .web import create_web_app
 
 
@@ -60,6 +61,20 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_check_update(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    try:
+        info = check_latest_release(cfg.runtime.state_dir)
+    except Exception as exc:
+        print(f"Update check failed: {exc}", file=sys.stderr)
+        return 1
+    if info.available:
+        print(f"Update available: {info.current} -> {info.latest} ({info.url})")
+    else:
+        print(f"Up to date ({info.current}).")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pi-photo-frame",
@@ -99,6 +114,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_scan = sub.add_parser("scan", help="Scan configured sources and print photo counts")
     p_scan.set_defaults(func=_cmd_scan)
+
+    p_update = sub.add_parser(
+        "check-update", help="Check GitHub for a newer release (notify only; never installs)"
+    )
+    p_update.set_defaults(func=_cmd_check_update)
 
     return parser
 

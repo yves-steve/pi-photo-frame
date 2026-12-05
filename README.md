@@ -151,6 +151,7 @@ What `deploy/install.sh` sets up automatically:
 - Enables and starts two auto-restarting services:
   - `pi-photo-frame.service` (fullscreen KMS/DRM slideshow)
   - `pi-photo-frame-web.service` (mobile Web UI & Google Photos Picker on port `8080`)
+- Enables `pi-photo-frame-update-check.timer`, which weekly checks GitHub for a newer release and shows an "Update available" card in the web UI. It never installs anything; to update, run `git pull && sudo ./deploy/install.sh`. Run a check manually with `pi-photo-frame check-update`.
 
 If you use the **7" Raspberry Pi Touch Display 2** in landscape orientation, edit `/etc/pi-photo-frame/config.yaml` and set:
 

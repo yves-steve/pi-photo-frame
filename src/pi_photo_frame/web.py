@@ -8,13 +8,25 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, redirect, render_template_string, request, url_for
+from urllib.parse import urlsplit
+
+from flask import (
+    Flask,
+    Response,
+    abort,
+    jsonify,
+    redirect,
+    render_template_string,
+    request,
+    url_for,
+)
 
 from .config import AppConfig
 from .control import ControlBridge
 from .google_photos import GooglePhotosPickerClient, ImportSummary, PickerSession
 from .imaging import make_qr_png_bytes
 from .sources import scan_sources
+from .updater import read_cached_update
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +99,17 @@ INDEX_HTML = """<!doctype html>
 </head>
 <body>
   <h1>Raspberry Pi Photo Frame</h1>
+
+  {% if update %}
+  <div class="card">
+    <h2>Update available</h2>
+    <p style="margin:0;">
+      Version <b>{{ update.latest }}</b> is out (you have {{ update.current }}).
+      <a href="{{ update.url }}" target="_blank" rel="noopener">Release notes</a><br>
+      To update, SSH in, then run <code>git pull &amp;&amp; sudo ./deploy/install.sh</code> from your clone.
+    </p>
+  </div>
+  {% endif %}
 
   <div class="card">
     <h2>Now Showing</h2>
@@ -244,6 +267,17 @@ def create_web_app(config: AppConfig) -> Flask:
     }
     lock = threading.Lock()
 
+    @app.before_request
+    def reject_cross_site_posts():
+        # CSRF guard: browsers attach Origin (or Referer) to cross-site form posts.
+        # Requests without either (curl, scripts) are not browser-driven, so allow them.
+        if request.method != "POST":
+            return None
+        source = request.headers.get("Origin") or request.headers.get("Referer")
+        if source and urlsplit(source).netloc != request.host:
+            abort(403)
+        return None
+
     def _poll_picker_worker(job: ActivePickerJob) -> None:
         try:
             deadline = time.monotonic() + min(900.0, job.session.timeout_seconds)
@@ -312,6 +346,7 @@ def create_web_app(config: AppConfig) -> Flask:
             gp_authorized=gp_client.is_authorized(),
             auth_url=auth_url,
             picker_job=picker_job,
+            update=read_cached_update(config.runtime.state_dir),
             flash_msg=flash_msg,
             error_msg=error_msg,
             effective_usb=(

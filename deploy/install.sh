@@ -41,12 +41,12 @@ apt-get install -y --no-install-recommends \
 
 echo "==> Copying project to ${INSTALL_DIR}..."
 mkdir -p "${INSTALL_DIR}" "${CONFIG_DIR}" "${DATA_DIR}/local" "${DATA_DIR}/google-photos" "${DATA_DIR}/state" "${USB_ROOT}"
-cp -r "${REPO_DIR}/pyproject.toml" "${REPO_DIR}/requirements.txt" "${REPO_DIR}/README.md" "${REPO_DIR}/config.example.yaml" "${REPO_DIR}/src" "${INSTALL_DIR}/"
+cp -r "${REPO_DIR}/pyproject.toml" "${REPO_DIR}/requirements.txt" "${REPO_DIR}/requirements-pinned.txt" "${REPO_DIR}/README.md" "${REPO_DIR}/config.example.yaml" "${REPO_DIR}/src" "${INSTALL_DIR}/"
 
 echo "==> Creating Python virtual environment (reusing apt pygame for fast ARM install)..."
 python3 -m venv --system-site-packages "${INSTALL_DIR}/.venv"
 "${INSTALL_DIR}/.venv/bin/pip" install --upgrade pip
-"${INSTALL_DIR}/.venv/bin/pip" install --no-cache-dir -e "${INSTALL_DIR}"
+"${INSTALL_DIR}/.venv/bin/pip" install --no-cache-dir -c "${INSTALL_DIR}/requirements-pinned.txt" -e "${INSTALL_DIR}"
 
 if [[ ! -f "${CONFIG_DIR}/config.yaml" ]]; then
   cp "${INSTALL_DIR}/config.example.yaml" "${CONFIG_DIR}/config.yaml"
@@ -64,6 +64,10 @@ sed "s/^User=pi$/User=${FRAME_USER}/; s/^Group=pi$/Group=${FRAME_USER}/" \
 sed "s/^User=pi$/User=${FRAME_USER}/; s/^Group=pi$/Group=${FRAME_USER}/" \
   "${REPO_DIR}/deploy/systemd/pi-photo-frame-web.service" > /etc/systemd/system/pi-photo-frame-web.service
 
+sed "s/^User=pi$/User=${FRAME_USER}/; s/^Group=pi$/Group=${FRAME_USER}/" \
+  "${REPO_DIR}/deploy/systemd/pi-photo-frame-update-check.service" > /etc/systemd/system/pi-photo-frame-update-check.service
+install -m 0644 "${REPO_DIR}/deploy/systemd/pi-photo-frame-update-check.timer" /etc/systemd/system/pi-photo-frame-update-check.timer
+
 usermod -aG video,render,input "${FRAME_USER}" || true
 chown -R "${FRAME_USER}:${FRAME_USER}" "${DATA_DIR}" "${CONFIG_DIR}" "${INSTALL_DIR}"
 
@@ -73,6 +77,7 @@ udevadm trigger --subsystem-match=block
 systemctl daemon-reload
 systemctl enable --now pi-photo-frame-web.service
 systemctl enable --now pi-photo-frame.service
+systemctl enable --now pi-photo-frame-update-check.timer
 
 IP_ADDR="$(hostname -I | awk '{print $1}')"
 echo ""

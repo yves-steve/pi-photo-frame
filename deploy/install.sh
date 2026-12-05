@@ -45,7 +45,6 @@ cp -r "${REPO_DIR}/pyproject.toml" "${REPO_DIR}/requirements.txt" "${REPO_DIR}/r
 
 echo "==> Creating Python virtual environment (reusing apt pygame for fast ARM install)..."
 python3 -m venv --system-site-packages "${INSTALL_DIR}/.venv"
-"${INSTALL_DIR}/.venv/bin/pip" install --upgrade pip
 "${INSTALL_DIR}/.venv/bin/pip" install --no-cache-dir -c "${INSTALL_DIR}/requirements-pinned.txt" -e "${INSTALL_DIR}"
 
 if [[ ! -f "${CONFIG_DIR}/config.yaml" ]]; then
@@ -71,13 +70,12 @@ install -m 0644 "${REPO_DIR}/deploy/systemd/pi-photo-frame-update-check.timer" /
 usermod -aG video,render,input "${FRAME_USER}" || true
 chown -R "${FRAME_USER}:${FRAME_USER}" "${DATA_DIR}" "${CONFIG_DIR}" "${INSTALL_DIR}"
 
-echo "==> Reloading udev and starting services..."
+echo "==> Reloading udev and starting/restarting services..."
 udevadm control --reload-rules
 udevadm trigger --subsystem-match=block
 systemctl daemon-reload
-systemctl enable --now pi-photo-frame-web.service
-systemctl enable --now pi-photo-frame.service
-systemctl enable --now pi-photo-frame-update-check.timer
+systemctl enable pi-photo-frame-web.service pi-photo-frame.service pi-photo-frame-update-check.timer
+systemctl restart pi-photo-frame-web.service pi-photo-frame.service pi-photo-frame-update-check.timer
 
 IP_ADDR="$(hostname -I | awk '{print $1}')"
 echo ""

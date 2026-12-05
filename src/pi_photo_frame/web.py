@@ -30,6 +30,24 @@ from .updater import read_cached_update
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin_tuple(url: str) -> tuple[str, str, int] | None:
+    """Normalize a URL into (scheme, lowercased_hostname, port), or None if invalid."""
+    try:
+        parsed = urlsplit(url)
+        scheme = parsed.scheme.lower()
+        hostname = (parsed.hostname or "").lower()
+        if not scheme or not hostname:
+            return None
+        port = parsed.port if parsed.port is not None else _DEFAULT_PORTS.get(scheme)
+        if port is None:
+            return None
+        return (scheme, hostname, port)
+    except ValueError:
+        return None
+
 
 @dataclass
 class ActivePickerJob:
@@ -274,8 +292,11 @@ def create_web_app(config: AppConfig) -> Flask:
         if request.method != "POST":
             return None
         source = request.headers.get("Origin") or request.headers.get("Referer")
-        if source and urlsplit(source).netloc != request.host:
-            abort(403)
+        if source:
+            source_origin = _origin_tuple(source)
+            request_origin = _origin_tuple(request.host_url)
+            if source_origin is None or request_origin is None or source_origin != request_origin:
+                abort(403)
         return None
 
     def _poll_picker_worker(job: ActivePickerJob) -> None:

@@ -1,0 +1,7 @@
+# Pinned CI/test-only dependencies (runtime deps live in requirements-pinned.txt). Bumped by Dependabot.
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pygame==2.6.1
+Pygments==2.21.0
+pytest==9.2.0

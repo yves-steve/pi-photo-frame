@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,9 +61,15 @@ def check_latest_release(state_dir: Path, repo: str = REPO, timeout: float = 10.
         checked_at=time.time(),
     )
     state_dir.mkdir(parents=True, exist_ok=True)
-    tmp = state_dir / (CACHE_NAME + ".tmp")
-    tmp.write_text(json.dumps(info.__dict__), encoding="utf-8")
-    tmp.replace(state_dir / CACHE_NAME)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{CACHE_NAME}.", suffix=".tmp", dir=state_dir)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(info.__dict__, fh)
+        os.replace(tmp_path, state_dir / CACHE_NAME)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
     return info
 
 
@@ -72,5 +80,6 @@ def read_cached_update(state_dir: Path) -> UpdateInfo | None:
         info = UpdateInfo(**data)
     except (OSError, ValueError, TypeError):
         return None
+    info.current = __version__
     info.available = is_newer(info.latest, __version__)
     return info if info.available else None

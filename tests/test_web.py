@@ -85,10 +85,34 @@ def _make_app(tmp_path: Path):
 
 def test_cross_site_post_is_rejected(tmp_path: Path) -> None:
     client = _make_app(tmp_path)[0].test_client()
-    evil = client.post("/action/next", headers={"Origin": "http://evil.example"})
-    assert evil.status_code == 403
-    same = client.post("/action/next", headers={"Origin": "http://localhost"})
-    assert same.status_code == 302
+    # Different host
+    assert client.post("/action/next", headers={"Origin": "http://evil.example"}).status_code == 403
+    # Same origin (including normalized default port)
+    assert client.post("/action/next", headers={"Origin": "http://localhost"}).status_code == 302
+    assert client.post("/action/next", headers={"Origin": "http://localhost:80"}).status_code == 302
+    # Different port on same host
+    assert client.post("/action/next", headers={"Origin": "http://localhost:8080"}).status_code == 403
+    # Scheme mismatch on same hostname (HTTP origin posting to HTTPS endpoint)
+    assert (
+        client.post(
+            "/action/next",
+            base_url="https://photoframe.local",
+            headers={"Origin": "http://photoframe.local"},
+        ).status_code
+        == 403
+    )
+    # Matching HTTPS origin with explicit default port 443
+    assert (
+        client.post(
+            "/action/next",
+            base_url="https://photoframe.local",
+            headers={"Origin": "https://photoframe.local:443"},
+        ).status_code
+        == 302
+    )
+    # Sandboxed/null Origin rejected
+    assert client.post("/action/next", headers={"Origin": "null"}).status_code == 403
+    # Non-browser requests without Origin/Referer still allowed
     assert client.post("/action/next").status_code == 302
 
 

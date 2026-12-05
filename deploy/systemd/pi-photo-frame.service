@@ -1,0 +1,18 @@
+[Unit]
+Description=Raspberry Pi Photo Frame Slideshow (KMS/DRM)
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+SupplementaryGroups=video render input
+Environment=SDL_VIDEODRIVER=kmsdrm
+Environment=PI_PHOTO_FRAME_CONFIG=/etc/pi-photo-frame/config.yaml
+ExecStart=/opt/pi-photo-frame/.venv/bin/pi-photo-frame run
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

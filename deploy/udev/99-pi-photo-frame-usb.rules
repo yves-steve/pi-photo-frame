@@ -1,0 +1,8 @@
+# Auto-mount USB flash drives, USB SD/microSD card readers, and USB-SATA SSDs
+# read-only via systemd template service (runs in host mount namespace).
+# Uses SUBSYSTEMS=="usb" instead of ENV{ID_BUS}=="usb" because many USB-to-SATA
+# enclosures report ID_BUS=ata.
+
+KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}="pi-photo-frame-usb@%k.service"
+KERNEL=="sd[a-z]", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}="pi-photo-frame-usb@%k.service"
+KERNEL=="sd[a-z]*", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ACTION=="remove", RUN+="/usr/bin/systemctl stop --no-block pi-photo-frame-usb@%k.service"

@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pi-photo-frame"
+version = "0.1.0"
+description = "Lightweight Raspberry Pi 4 digital photo frame supporting USB drives, memory cards, and Google Photos Picker API."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=3.0.0",
+    "Pillow>=10.3.0",
+    "PyYAML>=6.0.1",
+    "google-auth>=2.29.0",
+    "google-auth-oauthlib>=1.2.0",
+    "pygame>=2.5.2",
+    "qrcode>=7.4.2",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+heif = ["pillow-heif>=0.16.0"]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+pi-photo-frame = "pi_photo_frame.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

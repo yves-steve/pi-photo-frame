@@ -1,0 +1,10 @@
+Flask>=3.0.0
+Pillow>=10.3.0
+PyYAML>=6.0.1
+google-auth>=2.29.0
+google-auth-oauthlib>=1.2.0
+pygame>=2.5.2
+qrcode>=7.4.2
+requests>=2.31.0
+# Optional (uncomment if importing iPhone HEIC files on USB/SD):
+# pillow-heif>=0.16.0

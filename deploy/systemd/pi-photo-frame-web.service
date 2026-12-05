@@ -1,0 +1,16 @@
+[Unit]
+Description=Raspberry Pi Photo Frame Web UI & Google Photos Picker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+Environment=PI_PHOTO_FRAME_CONFIG=/etc/pi-photo-frame/config.yaml
+ExecStart=/opt/pi-photo-frame/.venv/bin/pi-photo-frame web
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Mount USB photo drive %i read-only for Pi Photo Frame
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/pi-photo-frame-usb-mount.sh add %i
+ExecStop=/usr/local/bin/pi-photo-frame-usb-mount.sh remove %i

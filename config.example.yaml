@@ -1,0 +1,58 @@
+# Raspberry Pi 4 Photo Frame configuration
+# Copy to /etc/pi-photo-frame/config.yaml (or ./config.yaml for local testing)
+
+display:
+  # Seconds each photo stays on screen
+  interval_seconds: 15
+  # Smooth crossfade duration in seconds (set 0 to disable)
+  fade_seconds: 0.8
+  # Framing mode: "blur" (blurred backdrop, no cropping), "contain" (black bars), or "cover" (crop to fill)
+  fit_mode: blur
+  # Screen rotation in degrees: 0, 90, 180, or 270.
+  # 7" Raspberry Pi Touch Display 2 is native portrait (720x1280):
+  # use 90 (or 270) for landscape framing, or 0 for portrait / standard HDMI screens.
+  rotation: 90
+  # Optional active hours (24h HH:MM). Outside this window the screen shows pure black.
+  # Leave null/empty to keep running 24/7.
+  active_start: "07:00"
+  active_end: "23:00"
+  # Max pixel dimensions for downscaling decoded photos (keeps RAM low and transitions fast)
+  max_width: 1920
+  max_height: 1080
+  # Show subtle clock/source badge in corner (false keeps pure photo view)
+  show_clock: false
+
+sources:
+  # Root folder where udev mounts hot-plugged USB drives/card readers on OS Lite
+  usb_mount_root: /media/photoframe
+  # Also automatically scan desktop auto-mounts (/media/<user> and /run/media/<user>)
+  auto_detect_desktop_mounts: true
+  # Optional extra USB mount directories to scan
+  extra_usb_mount_roots: []
+  # Local folder on the Pi's own microSD card
+  local_dir: /var/lib/pi-photo-frame/local
+  # Local cache where Google Photos Picker imports are saved
+  google_photos_dir: /var/lib/pi-photo-frame/google-photos
+  # Enable/disable each source independently
+  enable_usb: true
+  enable_local: true
+  enable_google_photos: true
+  # How often (seconds) to rescan for newly plugged/unplugged USB drives or imported photos
+  rescan_interval_seconds: 5
+
+google_photos:
+  # Path to OAuth Desktop App credentials JSON downloaded from Google Cloud Console
+  client_secrets_file: /etc/pi-photo-frame/client_secret.json
+  # Path where the authorized OAuth token (with refresh token) is stored
+  token_file: /var/lib/pi-photo-frame/google_token.json
+  # Max image dimensions requested from Google Photos Picker API (saves SD card space & RAM)
+  download_max_width: 1920
+  download_max_height: 1080
+
+web:
+  host: 0.0.0.0
+  port: 8080
+
+runtime:
+  # Directory for IPC commands and live status JSON shared between web UI and slideshow
+  state_dir: /var/lib/pi-photo-frame/state

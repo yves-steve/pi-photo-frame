@@ -1,4 +1,9 @@
-"""Command-line interface for pi-photo-frame."""
+"""Command-line interface for pi-photo-frame.
+
+Provides subcommands to run the fullscreen slideshow (`run`), start the mobile
+web control panel (`web`), authorize Google Photos (`auth`), inspect photo
+sources (`scan`), and check for newer GitHub releases (`check-update`).
+"""
 
 from __future__ import annotations
 
@@ -14,7 +19,10 @@ from .updater import check_latest_release
 from .web import create_web_app
 
 
+# --- Subcommand handlers ---
+
 def _cmd_run(args: argparse.Namespace) -> int:
+    # Start the Pygame KMS/DRM slideshow (or desktop preview window).
     cfg = load_config(args.config)
     app = SlideshowApp(cfg, windowed=args.windowed)
     app.run()
@@ -22,6 +30,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 
 def _cmd_web(args: argparse.Namespace) -> int:
+    # Start the threaded Flask web server for remote control and Google Photos Picker.
     cfg = load_config(args.config)
     app = create_web_app(cfg)
     app.run(host=cfg.web.host, port=cfg.web.port, threaded=True)
@@ -29,6 +38,7 @@ def _cmd_web(args: argparse.Namespace) -> int:
 
 
 def _cmd_auth(args: argparse.Namespace) -> int:
+    # Authorize the Google Photos Picker OAuth2 client via manual copy/paste or local browser.
     cfg = load_config(args.config)
     cfg.ensure_directories()
     client = GooglePhotosPickerClient(
@@ -50,6 +60,7 @@ def _cmd_auth(args: argparse.Namespace) -> int:
 
 
 def _cmd_scan(args: argparse.Namespace) -> int:
+    # Scan all enabled photo sources and print counts per source and USB volume.
     cfg = load_config(args.config)
     snapshot = scan_sources(cfg.sources)
     print(f"Total photos found: {len(snapshot.photos)}")
@@ -62,6 +73,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
 
 
 def _cmd_check_update(args: argparse.Namespace) -> int:
+    # Query GitHub Releases for a newer version and print the comparison result.
     cfg = load_config(args.config)
     try:
         info = check_latest_release(cfg.runtime.state_dir)
@@ -75,7 +87,10 @@ def _cmd_check_update(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- Argument parser & entry point ---
+
 def build_parser() -> argparse.ArgumentParser:
+    # Configure global flags (--config, --verbose) and register all subcommands.
     parser = argparse.ArgumentParser(
         prog="pi-photo-frame",
         description="Lightweight Raspberry Pi 4 photo frame (USB, SD card, Google Photos Picker).",
@@ -124,6 +139,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Parse CLI arguments, configure logging, and dispatch to the selected subcommand.
     parser = build_parser()
     args = parser.parse_args(argv)
     logging.basicConfig(

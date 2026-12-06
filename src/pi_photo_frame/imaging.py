@@ -1,4 +1,9 @@
-"""Memory-safe image loading, EXIF orientation handling, and framing for Pi 3."""
+"""Memory-safe image loading, EXIF orientation handling, and framing for Pi 3.
+
+Handles decoding photos within tight RAM limits, applying EXIF orientation,
+framing them with contain/cover/blurred-backdrop modes, rotating for mounted
+displays, and generating onboarding/QR code graphics.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,7 @@ from typing import Tuple
 import qrcode
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
+# Register optional HEIC/HEIF support if pillow-heif is installed.
 try:
     import pillow_heif  # type: ignore
 
@@ -21,7 +27,10 @@ except Exception:
 Image.MAX_IMAGE_PIXELS = 80_000_000
 
 
+# --- Framing helpers ---
+
 def _fit_contain(img: Image.Image, target_size: Tuple[int, int]) -> Image.Image:
+    # Center the image on a black canvas without cropping.
     canvas = Image.new("RGB", target_size, (0, 0, 0))
     contained = ImageOps.contain(img, target_size, method=Image.Resampling.LANCZOS)
     x = (target_size[0] - contained.width) // 2
@@ -31,6 +40,7 @@ def _fit_contain(img: Image.Image, target_size: Tuple[int, int]) -> Image.Image:
 
 
 def _fit_cover(img: Image.Image, target_size: Tuple[int, int]) -> Image.Image:
+    # Scale and center-crop the image to completely fill target_size.
     return ImageOps.fit(img, target_size, method=Image.Resampling.LANCZOS)
 
 
@@ -45,12 +55,15 @@ def _fit_blur_backdrop(img: Image.Image, target_size: Tuple[int, int]) -> Image.
     bg_small = ImageEnhance.Brightness(bg_small).enhance(0.45)
     canvas = bg_small.resize(target_size, Image.Resampling.BILINEAR)
 
+    # Paste the uncropped foreground photo centered over the dimmed blur backdrop.
     contained = ImageOps.contain(img, target_size, method=Image.Resampling.LANCZOS)
     x = (tw - contained.width) // 2
     y = (th - contained.height) // 2
     canvas.paste(contained, (x, y))
     return canvas
 
+
+# --- Public image preparation & QR rendering ---
 
 def prepare_photo_image(
     path: Path,
@@ -65,6 +78,7 @@ def prepare_photo_image(
     Downscales aggressively during JPEG decode (`draft`) when possible to stay
     well within the Raspberry Pi 3's 1 GB RAM budget.
     """
+    # Swap target dimensions before framing when the screen is rotated 90/270 degrees.
     tw, th = target_size
     if rotation in (90, 270):
         render_size = (th, tw)
@@ -80,6 +94,7 @@ def prepare_photo_image(
         except Exception:
             pass
 
+        # Apply EXIF orientation tag and normalize to RGB.
         oriented = ImageOps.exif_transpose(raw)
         rgb = oriented.convert("RGB")
 
@@ -87,6 +102,7 @@ def prepare_photo_image(
         if rgb.width > decode_cap[0] or rgb.height > decode_cap[1]:
             rgb.thumbnail(decode_cap, Image.Resampling.BILINEAR)
 
+        # Frame the image using the selected fit mode.
         if fit_mode == "contain":
             framed = _fit_contain(rgb, render_size)
         elif fit_mode == "cover":
@@ -94,6 +110,7 @@ def prepare_photo_image(
         else:
             framed = _fit_blur_backdrop(rgb, render_size)
 
+    # Apply display rotation after framing so the output matches screen orientation.
     if rotation:
         framed = framed.rotate(rotation, expand=True)
         if framed.size != target_size:
@@ -117,6 +134,7 @@ def render_onboarding_image(
     canvas = Image.new("RGB", render_size, (18, 22, 28))
     draw = ImageDraw.Draw(canvas)
 
+    # Generate and center a QR code pointing to the Pi's web control panel.
     qr = qrcode.QRCode(border=2, box_size=8)
     qr.add_data(web_url)
     qr.make(fit=True)
@@ -129,6 +147,7 @@ def render_onboarding_image(
     qr_y = max(36, rh // 6)
     canvas.paste(qr_img, (qr_x, qr_y))
 
+    # Draw centered instructions and source path hints beneath the QR code.
     font = ImageFont.load_default()
     lines = [
         "Raspberry Pi Photo Frame",

@@ -1,4 +1,10 @@
-"""Lightweight Pygame slideshow renderer optimized for Raspberry Pi 3 (KMS/DRM)."""
+"""Lightweight Pygame slideshow renderer optimized for Raspberry Pi 3 (KMS/DRM).
+
+Runs the fullscreen (or windowed preview) photo slideshow loop: handles
+active-hours sleep schedules, keyboard/touch navigation, web UI commands,
+periodic source rescans for USB hot-plugging, cross-fade transitions, and
+optional clock overlays.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +27,10 @@ from .sources import PhotoItem, ShufflePlaylist, SourceSnapshot, scan_sources
 logger = logging.getLogger(__name__)
 
 
+# --- Network, schedule, and SDL environment helpers ---
+
 def _detect_local_ip() -> str:
+    # Probe outbound routing (no packets sent) to find the Pi's LAN IP for the QR screen.
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("8.8.8.8", 80))
@@ -69,9 +78,12 @@ def _configure_sdl_driver(windowed: bool) -> None:
 
 
 def _pil_to_pygame_surface(pygame_mod, img: Image.Image):
+    # Convert a PIL Image into a hardware-compatible RGB Pygame surface.
     rgb = img if img.mode == "RGB" else img.convert("RGB")
     return pygame_mod.image.fromstring(rgb.tobytes(), rgb.size, "RGB").convert()
 
+
+# --- Slideshow controller ---
 
 class SlideshowApp:
     """Main fullscreen slideshow controller."""
@@ -188,6 +200,7 @@ class SlideshowApp:
         pygame_mod.display.flip()
 
     def run(self) -> None:
+        # Initialize SDL/Pygame, register signal handlers, and open the display surface.
         _configure_sdl_driver(self.windowed)
         import pygame  # Deferred import so headless unit tests don't require SDL init.
 
@@ -211,6 +224,7 @@ class SlideshowApp:
 
         logger.info("Slideshow started on %sx%s", target_size[0], target_size[1])
 
+        # Perform initial source scan and initialize loop state.
         overrides = self.bridge.read_overrides()
         self._rescan(overrides)
 
@@ -223,6 +237,7 @@ class SlideshowApp:
         clock = pygame.time.Clock()
 
         def show_item(item: PhotoItem | None, fit_mode: str, instant: bool = False) -> None:
+            # Render either the QR onboarding screen (when empty) or a framed photo with fade.
             nonlocal current_surface, current_item, showing_onboarding, last_slide_at
             if item is None:
                 ip = _detect_local_ip()

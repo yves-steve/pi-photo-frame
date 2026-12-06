@@ -1,4 +1,9 @@
-"""Unified photo source discovery (USB drives, memory cards, Google Photos) and shuffle bag."""
+"""Unified photo source discovery (USB drives, memory cards, Google Photos) and shuffle bag.
+
+Scans configured USB mount roots, the local SD card directory, and the cached
+Google Photos directory, ignoring OS metadata/sidecar files, and maintains a
+non-repeating shuffle playlist that adapts cleanly to hot-plugged drives.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +16,7 @@ from typing import Iterable
 
 from .config import SourcesConfig
 
+# File extensions and OS metadata folder names recognized/skipped during scans.
 SUPPORTED_EXTENSIONS = frozenset({
     ".jpg",
     ".jpeg",
@@ -34,6 +40,8 @@ IGNORED_DIR_NAMES = frozenset({
 })
 
 
+# --- Source snapshot models ---
+
 @dataclass(frozen=True)
 class PhotoItem:
     path: Path
@@ -52,6 +60,8 @@ class SourceSnapshot:
     usb_volumes: list[str]
 
 
+# --- Directory scanning & USB root discovery ---
+
 def _is_supported_image(path: Path) -> bool:
     name = path.name
     if name.startswith(".") or name.startswith("._"):
@@ -60,6 +70,7 @@ def _is_supported_image(path: Path) -> bool:
 
 
 def _walk_images(root: Path, source: str, volume: str) -> list[PhotoItem]:
+    # Recursively collect supported image files while pruning hidden/OS folders.
     if not root.exists() or not root.is_dir():
         return []
     found: list[PhotoItem] = []
@@ -117,6 +128,7 @@ def scan_sources(
     counts = {"usb": 0, "local": 0, "google_photos": 0}
     usb_volumes: list[str] = []
 
+    # Scan each mounted USB volume under all configured/detected USB roots.
     if use_usb:
         for usb_root in _resolve_usb_roots(cfg):
             if not usb_root.exists() or not usb_root.is_dir():
@@ -137,11 +149,13 @@ def scan_sources(
                     photos.append(PhotoItem(path=entry, source="usb", volume=usb_root.name))
                     counts["usb"] += 1
 
+    # Scan the local SD card photo directory.
     if use_local:
         local_photos = _walk_images(cfg.local_dir, source="local", volume="SD Card / Local")
         photos.extend(local_photos)
         counts["local"] = len(local_photos)
 
+    # Scan locally cached Google Photos imports.
     if use_google:
         gp_photos = _walk_images(
             cfg.google_photos_dir, source="google_photos", volume="Google Photos"
@@ -155,6 +169,8 @@ def scan_sources(
         usb_volumes=usb_volumes,
     )
 
+
+# --- Shuffle playlist ---
 
 class ShufflePlaylist:
     """Non-repeating shuffle bag with history and hot-plug resilience.

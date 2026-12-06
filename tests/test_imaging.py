@@ -14,9 +14,11 @@ from pi_photo_frame.imaging import (
 
 
 def test_prepare_photo_image_fit_modes_and_rotation(tmp_path: Path) -> None:
+    # Generate a solid red portrait test image.
     src = tmp_path / "portrait.jpg"
     Image.new("RGB", (600, 1200), (200, 40, 40)).save(src, format="JPEG")
 
+    # Verify all framing modes output exact target dimensions in RGB.
     for mode in ("blur", "contain", "cover"):
         out = prepare_photo_image(src, (640, 360), fit_mode=mode)
         assert out.size == (640, 360)
@@ -58,6 +60,7 @@ def test_prepare_photo_image_applies_exif_orientation(tmp_path: Path) -> None:
 
 
 def test_render_onboarding_and_qr_bytes() -> None:
+    # Verify onboarding screen dimensions/mode and raw PNG QR output.
     img = render_onboarding_image(
         (800, 480),
         web_url="http://192.168.1.42:8080",

@@ -10,6 +10,7 @@ from pi_photo_frame.sources import PhotoItem, ShufflePlaylist, scan_sources
 
 
 def _touch(path: Path) -> Path:
+    # Helper to create a dummy image file on disk.
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"fake-image-bytes")
     return path
@@ -20,6 +21,7 @@ def test_scan_sources_combines_usb_local_and_google_photos(tmp_path: Path) -> No
     local_dir = tmp_path / "local"
     gp_dir = tmp_path / "gp"
 
+    # Populate USB volumes, including OS metadata files that must be skipped.
     _touch(usb_root / "VACATION_USB" / "beach.jpg")
     _touch(usb_root / "VACATION_USB" / "nested" / "sunset.PNG")
     # OS metadata junk that must be ignored
@@ -27,6 +29,7 @@ def test_scan_sources_combines_usb_local_and_google_photos(tmp_path: Path) -> No
     _touch(usb_root / "VACATION_USB" / "System Volume Information" / "ignore.jpg")
     _touch(usb_root / "SD_CARD_READER" / "DCIM" / "IMG_001.jpeg")
 
+    # Populate local SD and Google Photos cache directories (plus a non-image file).
     _touch(local_dir / "family.webp")
     _touch(gp_dir / "gp_123_mountain.jpg")
     _touch(gp_dir / "notes.txt")
@@ -44,6 +47,7 @@ def test_scan_sources_combines_usb_local_and_google_photos(tmp_path: Path) -> No
 
 
 def test_scan_sources_includes_extra_usb_mount_roots(tmp_path: Path) -> None:
+    # Verify extra_usb_mount_roots are scanned even when desktop auto-detection is off.
     usb_root = tmp_path / "photoframe"
     desktop_root = tmp_path / "media_user"
     _touch(desktop_root / "photos" / "ssd_pic.jpg")
@@ -61,6 +65,7 @@ def test_scan_sources_includes_extra_usb_mount_roots(tmp_path: Path) -> None:
 
 
 def test_scan_sources_respects_source_toggles(tmp_path: Path) -> None:
+    # Verify per-source enable flags filter out disabled sources.
     usb_root = tmp_path / "usb"
     local_dir = tmp_path / "local"
     gp_dir = tmp_path / "gp"
@@ -79,6 +84,7 @@ def test_scan_sources_respects_source_toggles(tmp_path: Path) -> None:
 
 
 def test_shuffle_playlist_shows_every_photo_once_per_cycle() -> None:
+    # Verify a full cycle visits every item once before repeating.
     items = [PhotoItem(Path(f"/img/{i}.jpg"), "local", "Local") for i in range(6)]
     playlist = ShufflePlaylist(rng=random.Random(42))
     assert playlist.sync(items) is True
@@ -102,20 +108,21 @@ def test_shuffle_playlist_handles_usb_hotplug_and_unplug() -> None:
     playlist.sync(local_items)
     assert playlist.next_photo() == local_items[0]
 
-    # USB drive plugged in
+    # USB drive plugged in: newly added photos are mixed into the queue.
     assert playlist.sync(local_items + usb_items) is True
     assert playlist.total_count == 3
 
     seen = {playlist.next_photo().key, playlist.next_photo().key}
     assert seen == {usb_items[0].key, usb_items[1].key}
 
-    # USB drive unplugged
+    # USB drive unplugged: removed photos are pruned cleanly.
     assert playlist.sync(local_items) is True
     assert playlist.total_count == 1
     assert playlist.next_photo() == local_items[0]
 
 
 def test_shuffle_playlist_previous_photo_history() -> None:
+    # Verify previous_photo steps back and re-queues the current photo.
     items = [PhotoItem(Path(f"/img/{i}.jpg"), "local", "Local") for i in range(3)]
     playlist = ShufflePlaylist(rng=random.Random(1))
     playlist.sync(items)

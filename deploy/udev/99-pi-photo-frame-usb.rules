@@ -1,8 +1,45 @@
-# Auto-mount USB flash drives, USB SD/microSD card readers, and USB-SATA SSDs
-# read-only via systemd template service (runs in host mount namespace).
-# Uses SUBSYSTEMS=="usb" instead of ENV{ID_BUS}=="usb" because many USB-to-SATA
-# enclosures report ID_BUS=ata.
+# ==============================================================================
+# Raspberry Pi Photo Frame — Read-Only USB Auto-Mount udev Rules
+# Installed to: /etc/udev/rules.d/99-pi-photo-frame-usb.rules
+# ==============================================================================
+#
+# What this file does:
+#   Watches Linux kernel block-device events and automatically triggers our
+#   systemd template unit (pi-photo-frame-usb@<dev>.service) whenever a USB
+#   flash drive, USB SD/microSD card reader, or USB-to-SATA SSD is plugged in
+#   or unplugged.
+#
+# Why delegate to systemd instead of running `mount` directly in udev?
+#   1. Modern systemd-udevd runs in a private mount namespace — mounts done
+#      directly inside a udev rule are invisible to the rest of the system.
+#   2. udev rules must return quickly; systemd runs deploy/scripts/usb-mount.sh
+#      cleanly in the host mount namespace with proper lifecycle tracking.
+#
+# Why `SUBSYSTEMS=="usb"` instead of `ENV{ID_BUS}=="usb"`?
+#   Many external USB-to-SATA SSD enclosures report `ID_BUS=ata` (because of
+#   their SATA bridge chip) even though they are plugged into a USB port.
+#   `SUBSYSTEMS=="usb"` (plural) walks up the parent device tree and matches
+#   anything connected over USB.
+#
+# Key tokens explained:
+#   - KERNEL=="sd[a-z][0-9]*"  : Partitioned drives (e.g., sda1, sdb2)
+#   - KERNEL=="sd[a-z]"        : "Superfloppy" / unpartitioned USB sticks (sda)
+#   - ENV{ID_FS_USAGE}=="filesystem" : Skip raw disks without a real filesystem
+#   - TAG+="systemd" + ENV{SYSTEMD_WANTS}="...@%k.service" :
+#       Starts pi-photo-frame-usb@sda1.service (%k = kernel device name).
+#   - `--no-block` on remove : Tells systemd to unmount/clean up asynchronously
+#       without stalling udev event processing.
+#
+# Reloading after edits on the Pi:
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger --subsystem-match=block
+# ==============================================================================
 
+# 1. Partitioned USB drives, SD card readers, and USB-SATA SSDs (e.g., sda1)
 KERNEL=="sd[a-z][0-9]*", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}="pi-photo-frame-usb@%k.service"
+
+# 2. Unpartitioned ("superfloppy") USB drives with a filesystem directly on sda
 KERNEL=="sd[a-z]", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}="pi-photo-frame-usb@%k.service"
+
+# 3. Clean up mount point asynchronously when any USB block device is removed
 KERNEL=="sd[a-z]*", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ACTION=="remove", RUN+="/usr/bin/systemctl stop --no-block pi-photo-frame-usb@%k.service"

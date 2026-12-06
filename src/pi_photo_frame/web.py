@@ -1,4 +1,9 @@
-"""Mobile-friendly Flask web UI for controlling the frame and importing from Google Photos Picker."""
+"""Mobile-friendly Flask web UI for controlling the frame and importing from Google Photos Picker.
+
+Serves a responsive dashboard for playback controls (prev/next/pause/reshuffle/rescan),
+source toggles, interval and framing settings, Google Photos Picker OAuth/import
+workflows, and a JSON status endpoint (`/api/status`).
+"""
 
 from __future__ import annotations
 
@@ -30,6 +35,8 @@ from .updater import read_cached_update
 
 logger = logging.getLogger(__name__)
 
+# --- CSRF origin helper & Picker job state ---
+
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
@@ -57,6 +64,8 @@ class ActivePickerJob:
     summary: ImportSummary | None = None
     started_at: float = field(default_factory=time.monotonic)
 
+
+# --- Inline HTML template for the mobile web dashboard ---
 
 INDEX_HTML = """<!doctype html>
 <html lang="en">
@@ -268,7 +277,10 @@ INDEX_HTML = """<!doctype html>
 """
 
 
+# --- Flask application factory & route handlers ---
+
 def create_web_app(config: AppConfig) -> Flask:
+    # Initialize Flask, IPC bridge, Google Photos client, and shared job state.
     config.ensure_directories()
     app = Flask(__name__)
     bridge = ControlBridge(config.runtime.state_dir)
@@ -300,6 +312,7 @@ def create_web_app(config: AppConfig) -> Flask:
         return None
 
     def _poll_picker_worker(job: ActivePickerJob) -> None:
+        # Background thread that polls Google Photos until the user finishes picking.
         try:
             deadline = time.monotonic() + min(900.0, job.session.timeout_seconds)
             interval = job.session.poll_interval_seconds
@@ -338,6 +351,8 @@ def create_web_app(config: AppConfig) -> Flask:
             with lock:
                 job.state = "error"
                 job.message = f"Import failed: {exc}"
+
+    # --- Dashboard & slideshow control routes ---
 
     @app.get("/")
     def index():
@@ -427,6 +442,8 @@ def create_web_app(config: AppConfig) -> Flask:
             state["flash_msg"] = "Settings saved."
         return redirect(url_for("index"))
 
+    # --- Google Photos OAuth & Picker routes ---
+
     @app.post("/google/auth/start")
     def google_auth_start():
         try:
@@ -506,6 +523,8 @@ def create_web_app(config: AppConfig) -> Flask:
         with lock:
             state["flash_msg"] = f"Removed {removed} cached Google Photos file(s)."
         return redirect(url_for("index"))
+
+    # --- JSON status API ---
 
     @app.get("/api/status")
     def api_status():

@@ -1,5 +1,9 @@
 """Official Google Photos Picker API (v1) client and OAuth2 helper.
 
+Handles OAuth2 token persistence/refresh, interactive and headless manual
+authorization, Picker session lifecycle (create/poll/delete), and streaming
+downloads of selected photos into the local cache directory.
+
 Uses ONLY the post-March-2025 supported Picker API scope:
     https://www.googleapis.com/auth/photospicker.mediaitems.readonly
 """
@@ -28,6 +32,8 @@ MANUAL_REDIRECT_URI = "http://localhost:8085/"
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
+# --- Filename & protobuf parsing helpers ---
+
 def _parse_duration_seconds(duration_str: str | None, default: float = 5.0) -> float:
     """Parse Google protobuf duration strings like '5s' or '3.5s'."""
     if not duration_str:
@@ -42,6 +48,7 @@ def _parse_duration_seconds(duration_str: str | None, default: float = 5.0) -> f
 
 
 def _guess_extension(filename: str | None, mime_type: str | None) -> str:
+    # Normalize HEIC/HEIF to .jpg since Google baseUrls with =w...-h... serve JPEG.
     if filename:
         ext = Path(filename).suffix.lower()
         if ext in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"}:
@@ -58,12 +65,15 @@ def _guess_extension(filename: str | None, mime_type: str | None) -> str:
 
 
 def _safe_filename(item_id: str, original_name: str | None, mime_type: str | None) -> str:
+    # Build a deterministic, filesystem-safe filename keyed by Google item ID.
     ext = _guess_extension(original_name, mime_type)
     short_id = _SAFE_NAME_RE.sub("_", item_id)[:24]
     stem = Path(original_name).stem if original_name else "photo"
     safe_stem = _SAFE_NAME_RE.sub("_", stem)[:40].strip("_") or "photo"
     return f"gp_{short_id}_{safe_stem}{ext}"
 
+
+# --- Picker API data models ---
 
 @dataclass
 class PickerSession:
@@ -93,6 +103,8 @@ class ImportSummary:
     failed: int
     saved_files: list[str]
 
+
+# --- OAuth2 & Picker API client ---
 
 class GooglePhotosPickerClient:
     """Manages OAuth2 credentials and Google Photos Picker API sessions."""

@@ -8,7 +8,10 @@ from typing import Any
 from pi_photo_frame.google_photos import GooglePhotosPickerClient, PICKER_API_BASE
 
 
+# --- Fake HTTP & credential stubs ---
+
 class _FakeResponse:
+    # Minimal requests.Response stand-in for Picker JSON and image byte streams.
     def __init__(self, json_data: Any = None, content: bytes = b"", status_code: int = 200):
         self._json = json_data
         self._content = content
@@ -32,6 +35,7 @@ class _FakeResponse:
 
 
 class _FakeHttpSession:
+    # Records outbound API/media requests and simulates paginated Picker responses.
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, str], dict[str, Any] | None]] = []
         self.deleted: list[str] = []
@@ -108,6 +112,7 @@ class _StubCreds:
 
 
 def test_picker_session_download_uses_bearer_auth_and_deduplicates(tmp_path: Path) -> None:
+    # Wire the client to the fake HTTP session and stub OAuth credentials.
     http = _FakeHttpSession()
     client = GooglePhotosPickerClient(
         tmp_path / "client_secret.json",
@@ -116,6 +121,7 @@ def test_picker_session_download_uses_bearer_auth_and_deduplicates(tmp_path: Pat
     )
     client.load_credentials = lambda: _StubCreds()  # type: ignore[method-assign]
 
+    # Create and poll a Picker session.
     session = client.create_session()
     assert session.session_id == "sess-123"
     assert session.poll_interval_seconds == 3.0
@@ -124,6 +130,7 @@ def test_picker_session_download_uses_bearer_auth_and_deduplicates(tmp_path: Pat
     polled = client.get_session("sess-123")
     assert polled.media_items_set is True
 
+    # Download picked items and verify non-photo (VIDEO) skipping and file contents.
     dest = tmp_path / "google-photos"
     summary = client.download_session_photos(
         "sess-123", dest, max_width=1920, max_height=1080

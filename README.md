@@ -147,11 +147,11 @@ ssh pi@photoframe.local "cd ~/pi-photo-frame && sudo bash deploy/install.sh pi"
 What `deploy/install.sh` sets up automatically:
 - Installs SDL2/KMS, Pillow image libraries, and `exfatprogs` / `ntfs-3g` / `dosfstools` so Windows/Mac/camera USB sticks and SD cards mount without complaining.
 - Installs the package into `/opt/pi-photo-frame/.venv` and copies default config to `/etc/pi-photo-frame/config.yaml`.
-- Installs read-only USB hot-plug auto-mount (`udev` + `pi-photo-frame-usb@.service`).
+- Installs read-only USB hot-plug auto-mount (`udev` + [`pi-photo-frame-usb@.service`](deploy/systemd/pi-photo-frame-usb@.service)).
 - Enables and starts two auto-restarting services:
-  - `pi-photo-frame.service` (fullscreen KMS/DRM slideshow)
-  - `pi-photo-frame-web.service` (mobile Web UI & Google Photos Picker on port `8080`)
-- Enables `pi-photo-frame-update-check.timer`, which weekly checks GitHub for a newer release and shows an "Update available" card in the web UI. It never installs anything; to update, run `git pull && sudo ./deploy/install.sh` (the installer automatically restarts both services so the new code takes effect). Run a check manually with `pi-photo-frame check-update`.
+  - [`pi-photo-frame.service`](deploy/systemd/pi-photo-frame.service) (fullscreen KMS/DRM slideshow)
+  - [`pi-photo-frame-web.service`](deploy/systemd/pi-photo-frame-web.service) (mobile Web UI & Google Photos Picker on port `8080`)
+- Enables [`pi-photo-frame-update-check.timer`](deploy/systemd/pi-photo-frame-update-check.timer) (running [`pi-photo-frame-update-check.service`](deploy/systemd/pi-photo-frame-update-check.service)), which weekly checks GitHub for a newer release and shows an "Update available" card in the web UI. It never installs anything; to update, run `git pull && sudo ./deploy/install.sh` (the installer automatically restarts both services so the new code takes effect). Run a check manually with `pi-photo-frame check-update`.
 
 If you use the **7" Raspberry Pi Touch Display 2** in landscape orientation, edit `/etc/pi-photo-frame/config.yaml` and set:
 
@@ -222,6 +222,15 @@ pi-photo-frame run --windowed
 # In a second terminal, start the mobile control panel at http://localhost:8080
 pi-photo-frame web
 ```
+
+### Unit Test Suite ([tests/](tests))
+
+- [`test_control.py`](tests/test_control.py): `ControlBridge` JSON IPC round-trips and active-hours schedule windows.
+- [`test_google_photos.py`](tests/test_google_photos.py): Google Photos Picker session polling, Bearer downloads, pagination, and deduplication.
+- [`test_imaging.py`](tests/test_imaging.py): EXIF orientation, `blur`/`contain`/`cover` framing, rotation, and QR onboarding rendering.
+- [`test_sources.py`](tests/test_sources.py): USB/local/Google Photos scanning, ignored OS files, and `ShufflePlaylist` cycles/hot-plugging.
+- [`test_updater.py`](tests/test_updater.py): Semver comparison, cached update re-evaluation, and concurrent cache writes.
+- [`test_web.py`](tests/test_web.py): Flask control routes, CSRF origin checks, and update banner rendering.
 
 ### Keyboard / Touch controls on the slideshow
 - `Right Arrow` / `Space` / Tap right side: Next photo

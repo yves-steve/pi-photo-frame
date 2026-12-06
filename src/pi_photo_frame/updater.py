@@ -1,4 +1,9 @@
-"""Notify-only update check against the latest GitHub release."""
+"""Notify-only update check against the latest GitHub release.
+
+Compares the running package version against the latest GitHub release tag,
+caches the result in `state_dir/update.json`, and surfaces update notices in
+the web UI without ever modifying or installing files automatically.
+"""
 
 from __future__ import annotations
 
@@ -20,6 +25,8 @@ logger = logging.getLogger(__name__)
 REPO = "yves-steve/pi-photo-frame"
 CACHE_NAME = "update.json"
 
+
+# --- Update metadata & version comparison ---
 
 @dataclass
 class UpdateInfo:
@@ -43,8 +50,11 @@ def is_newer(latest: str, current: str) -> bool:
     return bool(latest_v) and latest_v > current_v
 
 
+# --- GitHub release check & local cache ---
+
 def check_latest_release(state_dir: Path, repo: str = REPO, timeout: float = 10.0) -> UpdateInfo:
     """Query GitHub for the latest release and cache the result in state_dir."""
+    # Fetch latest release metadata from the GitHub REST API.
     resp = requests.get(
         f"https://api.github.com/repos/{repo}/releases/latest",
         headers={"Accept": "application/vnd.github+json"},
@@ -60,6 +70,8 @@ def check_latest_release(state_dir: Path, repo: str = REPO, timeout: float = 10.
         available=is_newer(latest, __version__),
         checked_at=time.time(),
     )
+
+    # Atomically persist the check result so the web UI can display it offline.
     state_dir.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{CACHE_NAME}.", suffix=".tmp", dir=state_dir)
     tmp_path = Path(tmp_name)
@@ -80,6 +92,7 @@ def read_cached_update(state_dir: Path) -> UpdateInfo | None:
         info = UpdateInfo(**data)
     except (OSError, ValueError, TypeError):
         return None
+    # Re-evaluate against the running version in case the user already updated.
     info.current = __version__
     info.available = is_newer(info.latest, __version__)
     return info if info.available else None

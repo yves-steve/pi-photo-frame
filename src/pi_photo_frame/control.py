@@ -1,4 +1,9 @@
-"""Lightweight file-based IPC between the web UI and the slideshow process."""
+"""Lightweight file-based IPC between the web UI and the slideshow process.
+
+Uses atomic JSON file writes in `state_dir` so the web server and slideshow
+process can exchange status snapshots, runtime setting overrides, and one-shot
+navigation/rescan commands without a database or socket server.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+
+# --- Shared IPC data structures ---
 
 @dataclass
 class RuntimeOverrides:
@@ -50,7 +57,10 @@ class FrameStatus:
     fit_mode: str = "blur"
 
 
+# --- Atomic JSON I/O helpers ---
+
 def _atomic_write_json(target: Path, payload: dict[str, Any]) -> None:
+    # Write to a PID-scoped temp file and rename atomically to avoid partial reads.
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(target.suffix + f".tmp.{os.getpid()}")
     with tmp.open("w", encoding="utf-8") as fh:
@@ -69,6 +79,8 @@ def _read_json(target: Path) -> dict[str, Any]:
         return {}
 
 
+# --- Control bridge ---
+
 class ControlBridge:
     """Stores commands, runtime overrides, and live slideshow status in JSON files."""
 
@@ -79,11 +91,13 @@ class ControlBridge:
         self.command_file = state_dir / "command.json"
 
     def write_status(self, status: FrameStatus) -> None:
+        # Publish current slideshow state with a fresh timestamp.
         payload = asdict(status)
         payload["updated_at"] = time.time()
         _atomic_write_json(self.status_file, payload)
 
     def read_status(self) -> FrameStatus:
+        # Read the latest published slideshow status, returning defaults if absent.
         raw = _read_json(self.status_file)
         if not raw:
             return FrameStatus()
@@ -103,9 +117,11 @@ class ControlBridge:
         )
 
     def read_overrides(self) -> RuntimeOverrides:
+        # Load web UI overrides applied on top of config.yaml.
         return RuntimeOverrides.from_dict(_read_json(self.overrides_file))
 
     def save_overrides(self, overrides: RuntimeOverrides) -> None:
+        # Persist web UI overrides atomically.
         _atomic_write_json(self.overrides_file, overrides.to_dict())
 
     def send_command(self, action: str) -> None:

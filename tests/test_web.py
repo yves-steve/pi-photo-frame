@@ -15,6 +15,7 @@ from pi_photo_frame.web import create_web_app
 
 
 def test_web_ui_renders_and_handles_controls(tmp_path: Path) -> None:
+    # Seed a local photo and build a test Flask client without Google credentials.
     local_dir = tmp_path / "local"
     local_dir.mkdir()
     (local_dir / "sample.jpg").write_bytes(b"img")
@@ -35,6 +36,7 @@ def test_web_ui_renders_and_handles_controls(tmp_path: Path) -> None:
     app = create_web_app(cfg)
     client = app.test_client()
 
+    # Verify dashboard HTML and JSON status endpoint.
     resp = client.get("/")
     assert resp.status_code == 200
     assert b"Raspberry Pi Photo Frame" in resp.data
@@ -44,13 +46,13 @@ def test_web_ui_renders_and_handles_controls(tmp_path: Path) -> None:
     assert api.status_code == 200
     assert api.get_json()["google_photos_authorized"] is False
 
-    # Trigger next slide command
+    # Trigger next slide command via POST and verify ControlBridge receives it.
     act = client.post("/action/next")
     assert act.status_code == 302
     bridge = ControlBridge(cfg.runtime.state_dir)
     assert bridge.consume_command() == "next"
 
-    # Update settings via form
+    # Update settings via form and verify overrides are persisted.
     upd = client.post(
         "/settings",
         data={
@@ -68,6 +70,7 @@ def test_web_ui_renders_and_handles_controls(tmp_path: Path) -> None:
 
 
 def _make_app(tmp_path: Path):
+    # Helper to construct an isolated Flask app + AppConfig rooted in tmp_path.
     cfg = AppConfig(
         sources=SourcesConfig(
             usb_mount_root=tmp_path / "usb",
@@ -117,6 +120,7 @@ def test_cross_site_post_is_rejected(tmp_path: Path) -> None:
 
 
 def test_update_banner_shown_when_newer_release_cached(tmp_path: Path) -> None:
+    # Seed a cached update.json and verify the dashboard renders the update banner.
     import json
 
     app, cfg = _make_app(tmp_path)

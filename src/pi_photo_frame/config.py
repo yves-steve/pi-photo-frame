@@ -1,4 +1,9 @@
-"""Configuration loading and data models for pi-photo-frame."""
+"""Configuration loading and data models for pi-photo-frame.
+
+Defines typed dataclasses for display, photo sources, Google Photos OAuth/download
+limits, web server settings, and runtime state, and parses YAML config files with
+validation and safe defaults.
+"""
 
 from __future__ import annotations
 
@@ -9,11 +14,14 @@ from typing import Any
 
 import yaml
 
+# Fallback locations checked when no explicit config path or env var is given.
 DEFAULT_CONFIG_PATHS = (
     Path("/etc/pi-photo-frame/config.yaml"),
     Path("config.yaml"),
 )
 
+
+# --- Configuration data models ---
 
 @dataclass
 class DisplayConfig:
@@ -80,6 +88,8 @@ class AppConfig:
             directory.mkdir(parents=True, exist_ok=True)
 
 
+# --- Validation & path resolution helpers ---
+
 def _as_path(value: Any, default: Path) -> Path:
     if value is None or value == "":
         return default
@@ -112,8 +122,11 @@ def resolve_config_path(explicit_path: str | Path | None = None) -> Path | None:
     return None
 
 
+# --- YAML loader ---
+
 def load_config(path: str | Path | None = None) -> AppConfig:
     """Load application configuration from YAML, falling back to safe defaults."""
+    # Read raw YAML sections if a config file exists on disk.
     resolved = resolve_config_path(path)
     raw: dict[str, Any] = {}
     if resolved and resolved.exists():
@@ -128,6 +141,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     web_raw = raw.get("web", {}) or {}
     rt_raw = raw.get("runtime", {}) or {}
 
+    # Parse and clamp display timing, framing, rotation, and active schedule.
     display = DisplayConfig(
         interval_seconds=max(2.0, float(disp_raw.get("interval_seconds", 15.0))),
         fade_seconds=max(0.0, float(disp_raw.get("fade_seconds", 0.8))),
@@ -140,6 +154,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         show_clock=bool(disp_raw.get("show_clock", False)),
     )
 
+    # Parse photo source directories and USB mount root overrides.
     extra_roots_raw = src_raw.get("extra_usb_mount_roots") or []
     extra_roots = [
         _as_path(entry, Path("/media/photoframe"))
@@ -161,6 +176,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         rescan_interval_seconds=max(1.0, float(src_raw.get("rescan_interval_seconds", 5.0))),
     )
 
+    # Parse Google Photos OAuth paths and download resolution caps.
     google_photos = GooglePhotosConfig(
         client_secrets_file=_as_path(
             gp_raw.get("client_secrets_file"), Path("/etc/pi-photo-frame/client_secret.json")
@@ -172,6 +188,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         download_max_height=max(240, int(gp_raw.get("download_max_height", 1080))),
     )
 
+    # Parse web server bind host/port and runtime IPC state directory.
     web = WebConfig(
         host=str(web_raw.get("host", "0.0.0.0")),
         port=int(web_raw.get("port", 8080)),

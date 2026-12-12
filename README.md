@@ -47,45 +47,59 @@ Short answer to **"Do I need extra cables between the Pi 4 and the LCD?"**
 
 *Tools needed:* **One small Phillips screwdriver** (for the 4× M2.5 mounting screws included in the box). Leave the soldering iron in the drawer!
 
-```text
-  +-------------------------------+         +-------------------------------+
-  |        RASPBERRY PI 4         |         |   7" TOUCH DISPLAY 2 (BACK)   |
-  |                               |         |                               |
-  |  [USB-C 5V 3A] <== Wall PSU   |         |                               |
-  |                               |         |                               |
-  |  [GPIO Header - outer column] |         |                               |
-  |    Pin 2 (5V)  o==============+=========+===> o Red  (5V)  [J1 Power]   |
-  |    Pin 4 (5V)  . (covered by 3-pin plug)|                               |
-  |    Pin 6 (GND) o==============+=========+===> o Blk  (GND) (included!)  |
-  |                               |         |                               |
-  |  [DISPLAY / DSI 15-pin]       |         |                               |
-  |    +-------------------+      |         |      +-------------------+    |
-  |    |===================|======+=========+======|===================|    |
-  |    +-------------------+  15-pin FFC Ribbon    +-------------------+    |
-  |                           (included in box!)     (video + 5-pt touch)   |
-  |                               |         |                               |
-  |  [USB 3.0 Blue] <== USB stick / SD reader                               |
-  +-------------------------------+         +-------------------------------+
+```mermaid
+flowchart LR
+    PSU["Wall PSU (5V 3A)"] --> PI_PWR
+    USB_EXT["USB Stick / SD Reader"] --> PI_USB
+
+    subgraph PI["Raspberry Pi 4"]
+        PI_PWR["USB-C Power"]
+        PIN2["GPIO Pin 2 (5V) - Pin 4 covered by 3-pin plug"]
+        PIN6["GPIO Pin 6 (GND)"]
+        PI_DSI["DISPLAY / DSI (15-pin)"]
+        PI_USB["USB 3.0 (Blue)"]
+    end
+
+    subgraph DISP["7-inch Touch Display 2 (Back)"]
+        J1_5V["J1 Red (5V)"]
+        J1_GND["J1 Black (GND)"]
+        DISP_DSI["DSI Connector (Video + 5-pt Touch)"]
+    end
+
+    PIN2 ==>|"Red 5V jumper (included)"| J1_5V
+    PIN6 ==>|"Black GND jumper (included)"| J1_GND
+    PI_DSI ==>|"15-pin FFC Ribbon (included)"| DISP_DSI
+
+    style PIN2 fill:#c62828,color:#fff,stroke:#8e0000
+    style J1_5V fill:#c62828,color:#fff,stroke:#8e0000
+    style PIN6 fill:#212121,color:#fff,stroke:#616161
+    style J1_GND fill:#212121,color:#fff,stroke:#616161
 ```
 > **Important 30-second safety check:** Unplug the Pi 4 before connecting cables. Gently flip the little plastic latch on the DSI slot before sliding in the ribbon, and double-check **Red = Pin 2 (5V)** and **Black = Pin 6 (GND)** (outer row, top-right corner when USB/Ethernet ports face down) — reversing 5V/GND can let the magic smoke out! 💨
 
 ### Option B: 14"–15.6" HDMI LCD Monitor (Micro-HDMI `HDMI0` + screen power)
 
-```text
-  +-------------------------------+         +-------------------------------+
-  |        RASPBERRY PI 4         |         |     14" / 15.6" IPS FRAME     |
-  |                               |         |                               |
-  |  [USB-C 5V 3A] <== Pi PSU     |         |  [USB-C Power] <== Screen PSU |
-  |                               |         |   (use its own 5V/2A-3A brick)|
-  |  [HDMI0] (closest to USB-C!)  |         |                               |
-  |    +-------+                  |         |                  +--------+   |
-  |    |Micro-D|==================+=========+==================|  HDMI  |   |
-  |    +-------+   Micro-HDMI --> HDMI cable (buy ~8 EUR)      +--------+   |
-  |                (or Micro-HDMI --> Mini-HDMI for Denver)                 |
-  |  [HDMI1] <--- leave empty! (Unless you enjoy debugging black screens)   |
-  |                               |         |                               |
-  |  [USB 3.0 Blue] <== USB stick / SD reader                               |
-  +-------------------------------+         +-------------------------------+
+```mermaid
+flowchart LR
+    PI_PSU["Pi PSU (5V 3A)"] --> PI_PWR
+    USB_EXT["USB Stick / SD Reader"] --> PI_USB
+    SCR_PSU["Screen PSU (5V 2A-3A brick)"] --> SCR_PWR
+
+    subgraph PI["Raspberry Pi 4"]
+        PI_PWR["USB-C Power"]
+        HDMI0["HDMI0 (closest to USB-C)"]
+        HDMI1["HDMI1 (leave empty)"]
+        PI_USB["USB 3.0 (Blue)"]
+    end
+
+    subgraph SCR["14-inch / 15.6-inch IPS Frame"]
+        SCR_HDMI["HDMI / Mini-HDMI Input"]
+        SCR_PWR["USB-C Power Input"]
+    end
+
+    HDMI0 ==>|"Micro-HDMI to HDMI or Mini-HDMI (~8 EUR)"| SCR_HDMI
+
+    style HDMI1 stroke-dasharray: 5 5
 ```
 
 ---

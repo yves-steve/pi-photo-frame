@@ -1,0 +1,5 @@
+# Keep Linux scripts, systemd units, and udev rules as LF even on Windows checkouts
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+*.rules text eol=lf

@@ -252,12 +252,21 @@ journalctl -u "pi-photo-frame-usb@*" -n 30 --no-pager
 <details>
 <summary><strong>Web dashboard works, but the screen stays blank or shows the Desktop</strong></summary>
 
+- **Night sleep schedule:** The default `/etc/pi-photo-frame/config.yaml` sets `active_start: "07:00"` and `active_end: "23:00"`. If the Pi's clock (`date`) is outside that window, the screen intentionally stays pure black. To run 24/7, set `active_start: null` and `active_end: null` and run `sudo systemctl restart pi-photo-frame`.
 - **HDMI monitor:** Confirm you're plugged into **`HDMI0`** (closest to USB-C power), not `HDMI1`.
-- **Installed Pi OS Desktop instead of Lite:** Wayland/X11 owns DRM, blocking headless `kmsdrm`. Switch to console boot:
-  ```bash
-  sudo raspi-config
-  # System Options -> Boot / Auto Login -> Console (text console) -> Reboot
-  ```
+- **Installed Pi OS Desktop instead of Lite (Pi boots to Desktop):** Wayland/X11 holds the display lock, blocking `pi-photo-frame.service` (`SDL_VIDEODRIVER=kmsdrm`). Pick one of these options:
+  - **Option A — Recommended (switch to Console boot):** Disable the desktop on boot so `kmsdrm` owns the screen directly (~70 MB RAM):
+    ```bash
+    sudo systemctl set-default multi-user.target
+    sudo reboot
+    ```
+    *(To switch back to the Desktop later: `sudo systemctl set-default graphical.target && sudo reboot`, or toggle via `sudo raspi-config` → **System Options** → **Boot / Auto Login**.)*
+  - **Option B — Keep the Desktop running:** If you need the Pi Desktop on screen, disable the headless `kmsdrm` service and launch the slideshow inside your logged-in Desktop session instead:
+    ```bash
+    sudo systemctl disable --now pi-photo-frame.service
+    # Then run inside your Desktop terminal or ~/.config/autostart/*.desktop:
+    /opt/pi-photo-frame/.venv/bin/pi-photo-frame run
+    ```
 - Inspect slideshow logs anytime: `journalctl -u pi-photo-frame -n 40 --no-pager`.
 
 </details>
@@ -283,9 +292,14 @@ Then run `sudo systemctl restart pi-photo-frame`.
 </details>
 
 <details>
-<summary><strong>Windows deployment tips (1Password SSH, Git Bash <code>tar</code>, reflashed SD)</strong></summary>
+<summary><strong>Windows deployment tips (1Password SSH, CRLF scripts, Git Bash <code>tar</code>, reflashed SD)</strong></summary>
 
-- **1Password SSH Agent:** Git Bash's `/usr/bin/scp` can't talk to 1Password's Windows agent — use `C:\Windows\System32\OpenSSH\scp.exe` (with **1Password → Settings → Developer → Use the SSH agent** enabled).
+- **1Password SSH Agent & custom vaults:** Git Bash's `/usr/bin/scp` can't talk to 1Password's Windows agent — use `C:\Windows\System32\OpenSSH\scp.exe` (with **1Password → Settings → Developer → Use the SSH agent** enabled). If your key lives outside the `Private` vault, add a `[[ssh-keys]]` entry to `%LOCALAPPDATA%\1Password\config\ssh\agent.toml` and verify it's loaded with `ssh-add -L`.
+- **`Permission denied (publickey)` on first connect:** If you don't have a monitor/keyboard attached, open **Raspberry Pi Connect** (`connect.raspberrypi.com`) in your browser for a remote shell and append your `ssh-add -L` public key to `~/.ssh/authorized_keys` (`mkdir -p ~/.ssh && chmod 700 ~/.ssh` and `chmod 600 ~/.ssh/authorized_keys`).
+- **`deploy/install.sh: line 4: set: pipefail: invalid option name`:** Files checked out on Windows may have `CRLF` line endings. Strip `\r` on the Pi before running the installer:
+  ```bash
+  find deploy -type f -exec sed -i 's/\r$//' {} +
+  ```
 - **GNU `tar` error `Cannot connect to C: resolve failed`:** Use a relative filename (`-czf pi-photo-frame.tar.gz`) instead of a `C:\...` path.
 - **Reflashed SD `REMOTE HOST IDENTIFICATION HAS CHANGED`:** Run `ssh-keygen -R <pi-ip>`.
 

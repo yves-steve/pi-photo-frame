@@ -41,7 +41,8 @@ apt-get install -y --no-install-recommends \
   libgbm1 \
   exfatprogs \
   ntfs-3g \
-  dosfstools
+  dosfstools \
+  rclone
 
 # Create target directories and copy application files into /opt/pi-photo-frame.
 echo "==> Copying project to ${INSTALL_DIR}..."
@@ -58,14 +59,19 @@ if [[ ! -f "${CONFIG_DIR}/config.yaml" ]]; then
   cp "${INSTALL_DIR}/config.example.yaml" "${CONFIG_DIR}/config.yaml"
   echo "==> Created default config at ${CONFIG_DIR}/config.yaml"
 fi
+if [[ ! -f "${CONFIG_DIR}/gdrive-sync.conf" ]]; then
+  cp "${REPO_DIR}/deploy/gdrive-sync.conf.example" "${CONFIG_DIR}/gdrive-sync.conf"
+  echo "==> Created default Google Drive sync config at ${CONFIG_DIR}/gdrive-sync.conf"
+fi
 
-# Install the USB auto-mount script, udev rules, and templated systemd mount service.
-echo "==> Installing read-only USB auto-mount helper and udev rules..."
+# Install the USB auto-mount script, Google Drive sync helper, udev rules, and systemd units.
+echo "==> Installing read-only USB auto-mount helper, Google Drive sync helper, and udev rules..."
 install -m 0755 "${REPO_DIR}/deploy/scripts/usb-mount.sh" /usr/local/bin/pi-photo-frame-usb-mount.sh
+install -m 0755 "${REPO_DIR}/deploy/scripts/gdrive-sync.sh" /usr/local/bin/pi-photo-frame-gdrive-sync.sh
 install -m 0644 "${REPO_DIR}/deploy/udev/99-pi-photo-frame-usb.rules" /etc/udev/rules.d/99-pi-photo-frame-usb.rules
 install -m 0644 "${REPO_DIR}/deploy/systemd/pi-photo-frame-usb@.service" /etc/systemd/system/pi-photo-frame-usb@.service
 
-# Install systemd units for the slideshow, web UI, and update checker, substituting the target user.
+# Install systemd units for the slideshow, web UI, update checker, and optional Google Drive sync.
 echo "==> Installing systemd services for user '${FRAME_USER}'..."
 sed "s/^User=pi$/User=${FRAME_USER}/; s/^Group=pi$/Group=${FRAME_USER}/" \
   "${REPO_DIR}/deploy/systemd/pi-photo-frame.service" > /etc/systemd/system/pi-photo-frame.service
@@ -75,6 +81,10 @@ sed "s/^User=pi$/User=${FRAME_USER}/; s/^Group=pi$/Group=${FRAME_USER}/" \
 sed "s/^User=pi$/User=${FRAME_USER}/; s/^Group=pi$/Group=${FRAME_USER}/" \
   "${REPO_DIR}/deploy/systemd/pi-photo-frame-update-check.service" > /etc/systemd/system/pi-photo-frame-update-check.service
 install -m 0644 "${REPO_DIR}/deploy/systemd/pi-photo-frame-update-check.timer" /etc/systemd/system/pi-photo-frame-update-check.timer
+
+sed "s/^User=pi$/User=${FRAME_USER}/; s/^Group=pi$/Group=${FRAME_USER}/" \
+  "${REPO_DIR}/deploy/systemd/pi-photo-frame-gdrive-sync.service" > /etc/systemd/system/pi-photo-frame-gdrive-sync.service
+install -m 0644 "${REPO_DIR}/deploy/systemd/pi-photo-frame-gdrive-sync.timer" /etc/systemd/system/pi-photo-frame-gdrive-sync.timer
 
 # Grant the service user access to display/input devices and ownership of app directories.
 usermod -aG video,render,input "${FRAME_USER}" || true
@@ -87,6 +97,9 @@ udevadm trigger --subsystem-match=block
 systemctl daemon-reload
 systemctl enable pi-photo-frame-web.service pi-photo-frame.service pi-photo-frame-update-check.timer
 systemctl restart pi-photo-frame-web.service pi-photo-frame.service pi-photo-frame-update-check.timer
+if systemctl is-enabled --quiet pi-photo-frame-gdrive-sync.timer 2>/dev/null; then
+  systemctl restart pi-photo-frame-gdrive-sync.timer
+fi
 
 # Display the web UI URL, key file paths, and log command for the user.
 IP_ADDR="$(hostname -I | awk '{print $1}')"
@@ -95,6 +108,7 @@ echo "=================================================================="
 echo " Pi Photo Frame installed and running!"
 echo "  - Web control panel & Google Photos Picker: http://${IP_ADDR:-photoframe.local}:8080"
 echo "  - Config file:        ${CONFIG_DIR}/config.yaml"
+echo "  - Google Drive sync:  ${CONFIG_DIR}/gdrive-sync.conf (optional; enable pi-photo-frame-gdrive-sync.timer)"
 echo "  - Local SD photos:    ${DATA_DIR}/local"
 echo "  - USB auto-mount dir: ${USB_ROOT}"
 echo "  - Logs:               journalctl -u pi-photo-frame -f"

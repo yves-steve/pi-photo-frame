@@ -24,13 +24,14 @@
 
 *Turning a Raspberry Pi 4 into a dead-simple, zero-bloat digital photo frame — because running a full desktop + 400 MB browser just to show a picture of a sunset felt a bit like using Terraform to turn on a lamp.* 💡
 
-**Jump to:** [Quick Start](#1-quick-start) · [Wiring & Parts](#2-wiring-and-parts) · [Google Photos](#3-google-photos-picker) · [Local Dev & Controls](#4-local-dev-and-controls) · [Troubleshooting](#5-troubleshooting)
+**Jump to:** [Quick Start](#1-quick-start) · [Wiring & Parts](#2-wiring-and-parts) · [Cloud Photos](#3-cloud-photos) · [Local Dev & Controls](#4-local-dev-and-controls) · [Troubleshooting](#5-troubleshooting)
 
 ### Highlights
 
 | Feature | How it works |
 | :--- | :--- |
 | **USB & SD Cards** | Auto-mounted **read-only** (`/media/photoframe/<drive>`) so you can yank sticks out safely without corruption; local microSD folder also supported (`/var/lib/pi-photo-frame/local`). |
+| **Shared Google Drive Folder** | Optional `rclone` 5-minute sync of a shared Google Drive folder — everyone in the household adds or removes photos from phone or PC browser, and the Pi mirrors changes automatically. |
 | **Google Photos Picker** | Built-in mobile Web UI (`http://photoframe.local:8080`) using Google's official post-March-2025 `photospicker.mediaitems.readonly` API — pick on your phone, cached locally at 1080p. |
 | **Zero Desktop Bloat** | Runs on **Raspberry Pi OS Lite (64-bit)** via SDL2 `kmsdrm` (~70 MB RAM), with JPEG DCT `draft` downscaling and blurred backdrops for smooth crossfades even on 48 MP photos. |
 | **Smart Shuffle** | Non-repeating shuffle bag; newly plugged-in USB 3.0 drives mix into the queue within 5 seconds. |
@@ -158,14 +159,48 @@ flowchart LR
 
 ---
 
-## 3. Google Photos Picker
+## 3. Cloud Photos
 
-In March 2025, Google retired `photoslibrary.readonly`. This project uses the official **Google Photos Picker API (`photospicker.mediaitems.readonly`)** so imports work cleanly without `403 PERMISSION_DENIED` errors.
+### Option A: Shared Google Drive Folder *(Recommended for Family Sharing)*
 
-### Authorize & import from your phone
+Share one private Google Drive folder (e.g. `PhotoFrame`) with your household. Anyone you invite can add or remove photos from their phone or PC browser, and the Pi mirrors that folder automatically every 5 minutes.
+
+- **Add photos:** Upload into `PhotoFrame` via the Google Drive app (or **Share → Drive** from Apple/Google Photos) or [drive.google.com](https://drive.google.com).
+- **Remove photos:** Delete them from `PhotoFrame` — the Pi removes them automatically on the next sync.
+
+<details>
+<summary><strong>One-time setup (~3 minutes)</strong></summary>
+
+1. **Create & share the folder:** In [Google Drive](https://drive.google.com), create a folder named `PhotoFrame`, keep **General access** set to **Restricted**, and share it with household members as **Editor**.
+2. **Connect `rclone` (read-only):** SSH to your Pi with port `53682` forwarded so your PC browser can sign in:
+   ```powershell
+   ssh -L 53682:127.0.0.1:53682 <pi-user>@photoframe.local
+   ```
+   On the Pi, run `rclone config` (without `sudo`) and choose:
+   - `n` → name: `gdrive` → storage: `drive`
+   - `client_id` / `client_secret`: press Enter
+   - **Scope:** **`2`** (`drive.readonly` — read-only; the Pi can never modify your Drive)
+   - `service_account_file`: Enter · advanced config: `n`
+   - **Auto config:** **`y`** → open the printed `http://127.0.0.1:53682/...` link in your PC browser and click **Allow**
+   - Shared Drive: `n` → keep remote: `y` → quit: `q`
+3. **Lock down token, point to `PhotoFrame`, and enable sync:**
+   ```bash
+   chmod 600 ~/.config/rclone/rclone.conf
+   sed -i 's|^GDRIVE_REMOTE=.*|GDRIVE_REMOTE="gdrive:PhotoFrame"|' /etc/pi-photo-frame/gdrive-sync.conf
+   /usr/local/bin/pi-photo-frame-gdrive-sync.sh
+   sudo systemctl enable --now pi-photo-frame-gdrive-sync.timer
+   ```
+   *(Syncs into `/var/lib/pi-photo-frame/local/gdrive` without touching other local photos. Check logs anytime with `journalctl -u pi-photo-frame-gdrive-sync -n 20 --no-pager`.)*
+
+</details>
+
+### Option B: Google Photos Picker *(Single Account)*
+
+Uses Google's post-March-2025 **Photos Picker API (`photospicker.mediaitems.readonly`)** for one-off imports from a single Google account:
+
 1. Open **`http://photoframe.local:8080`** (or scan the QR code shown on the frame).
 2. *(One-time)* In the **Google Photos Picker** card: tap **1. Generate Google Sign-In Link**, approve access, and paste the redirected `http://localhost:8085/?code=...` URL into **2. Save Token**.
-3. Anytime you want to add photos: tap **Import from Google Photos** → **Open Google Photos Picker**, select photos or an album, and tap **Done**. The Pi downloads them (pre-scaled to 1080p) and shuffles them straight into the frame.
+3. Tap **Import from Google Photos** → **Open Google Photos Picker**, select photos, and tap **Done**.
 
 <details>
 <summary><strong>One-time Google Cloud Console setup (~5 minutes)</strong></summary>

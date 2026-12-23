@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync shared Google Drive folder for Pi Photo Frame every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+RandomizedDelaySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

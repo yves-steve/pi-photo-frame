@@ -1,0 +1,24 @@
+# Google Drive shared folder sync settings for pi-photo-frame
+# Installed to /etc/pi-photo-frame/gdrive-sync.conf by deploy/install.sh
+#
+# 1. Create a folder in Google Drive (e.g. "PhotoFrame") and share it as Editor
+#    with household members so everyone can add or remove photos.
+# 2. Run `rclone config` as your Pi user to create a read-only Google Drive remote
+#    named `gdrive` (scope 2 = drive.readonly).
+# 3. Set GDRIVE_REMOTE below to "<remote>:<folder>", e.g. "gdrive:PhotoFrame".
+# 4. Enable the timer:
+#      sudo systemctl enable --now pi-photo-frame-gdrive-sync.timer
+#
+# Leave GDRIVE_REMOTE empty to keep Google Drive sync inactive.
+GDRIVE_REMOTE=""
+
+# Dedicated subfolder under sources.local_dir.
+# rclone sync mirrors GDRIVE_REMOTE here (adding new photos and removing deleted ones)
+# without touching any other photos placed directly in /var/lib/pi-photo-frame/local.
+LOCAL_DEST="/var/lib/pi-photo-frame/local/gdrive"
+
+# Skip unusually large files (e.g. accidental raw archives) to protect SD card space.
+MAX_FILE_SIZE="50M"
+
+# Optional extra flags passed to `rclone sync` (e.g. "--bwlimit 2M")
+EXTRA_RCLONE_FLAGS=""

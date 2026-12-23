@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync shared Google Drive folder for Pi Photo Frame
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pi
+Group=pi
+ExecStart=/usr/local/bin/pi-photo-frame-gdrive-sync.sh

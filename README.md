@@ -327,15 +327,30 @@ Then run `sudo systemctl restart pi-photo-frame`.
 </details>
 
 <details>
+<summary><strong>Wi-Fi doesn't reconnect after reboot (WPA3 / netplan)</strong></summary>
+
+Raspberry Pi Imager creates Wi-Fi profiles with `key-management: "psk"` (WPA2). If your router broadcasts **WPA3 only** (`nmcli dev wifi list` shows `WPA3`), NetworkManager won't auto-connect on boot even though `nmcli connection up` works manually.
+
+Switch the saved profile to `sae` (WPA3) and verify autoconnect before unplugging Ethernet:
+```bash
+nmcli connection show
+sudo nmcli connection modify "<wifi-profile-name>" wifi-sec.key-mgmt sae
+sudo systemctl restart NetworkManager && sleep 10 && nmcli device status
+```
+*(If `rfkill list` shows Wi-Fi `Soft blocked: yes`, run `sudo raspi-config nonint do_wifi_country <CC> && sudo rfkill unblock wifi` first. Check active interfaces/IPs anytime with `ip -4 -brief addr`.)*
+
+</details>
+
+<details>
 <summary><strong>Windows deployment tips (1Password SSH, CRLF scripts, Git Bash <code>tar</code>, reflashed SD)</strong></summary>
 
-- **1Password SSH Agent & custom vaults:** Git Bash's `/usr/bin/scp` can't talk to 1Password's Windows agent — use `C:\Windows\System32\OpenSSH\scp.exe` (with **1Password → Settings → Developer → Use the SSH agent** enabled). If your key lives outside the `Private` vault, add a `[[ssh-keys]]` entry to `%LOCALAPPDATA%\1Password\config\ssh\agent.toml` and verify it's loaded with `ssh-add -L`.
+- **1Password SSH Agent & custom vaults:** Git Bash's `/usr/bin/scp` can't talk to 1Password's Windows agent — use `C:\Windows\System32\OpenSSH\scp.exe` (with **1Password → Settings → Developer → Use the SSH agent** enabled). If your key lives outside the `Private` vault, add a `[[ssh-keys]]` entry to `%LOCALAPPDATA%\1Password\config\ssh\agent.toml` and verify with `ssh-add -L`. If `ssh-add -L` reports `The agent has no identities.` while 1Password is unlocked, disable Windows' built-in `ssh-agent` in an Administrator PowerShell (`Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled`) and restart 1Password.
 - **`Permission denied (publickey)` on first connect:** If you don't have a monitor/keyboard attached, open **Raspberry Pi Connect** (`connect.raspberrypi.com`) in your browser for a remote shell and append your `ssh-add -L` public key to `~/.ssh/authorized_keys` (`mkdir -p ~/.ssh && chmod 700 ~/.ssh` and `chmod 600 ~/.ssh/authorized_keys`).
 - **`deploy/install.sh: line 4: set: pipefail: invalid option name`:** Files checked out on Windows may have `CRLF` line endings. Strip `\r` on the Pi before running the installer:
   ```bash
   find deploy -type f -exec sed -i 's/\r$//' {} +
   ```
 - **GNU `tar` error `Cannot connect to C: resolve failed`:** Use a relative filename (`-czf pi-photo-frame.tar.gz`) instead of a `C:\...` path.
-- **Reflashed SD `REMOTE HOST IDENTIFICATION HAS CHANGED`:** Run `ssh-keygen -R <pi-ip>`.
+- **Reflashed SD `REMOTE HOST IDENTIFICATION HAS CHANGED`:** Run `ssh-keygen -R photoframe.local` (or `<pi-ip>`).
 
 </details>
